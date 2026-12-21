@@ -13,6 +13,10 @@ import {
   validateResourceFile,
 } from "../services/resourceService";
 
+function formatSize(bytes: number) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function Upload() {
   const { uploadAndAdd } = useResources();
   const go = useNavigate();
@@ -82,7 +86,7 @@ export function Upload() {
         }}
         className="block cursor-pointer rounded-2xl border-2 border-dashed border-brand bg-peach p-8 text-center"
       >
-        {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` : "Drop a file here, or choose one"}
+        {file ? `${file.name} (${formatSize(file.size)})` : "Drop a file here, or choose one"}
         <input
           type="file"
           accept={allowedFileAccept}
