@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #101b35;
+  --color-muted: #64748b;
+  --color-brand: #f97316;
+  --default-transition-duration: 300ms;
+  --default-transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  --color-deep: #c2410c;
+  --color-peach: #fed7aa;
+  --color-rule: #f3e3d3;
+  --color-wash: #ffedd5;
+  --color-sky: #fbbf24;
+  --color-coral: #fdba74;
+  --color-sun: #ffd56b;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "Poppins", system-ui, sans-serif;
+}
+
+body { background: linear-gradient(180deg, #ffedd5, #fff7ed 30rem) #fff7ed; color: var(--color-ink); font-family: var(--font-sans); }
+h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.01em; }
+:focus-visible { outline: 2px solid var(--color-deep); outline-offset: 3px; }
+@keyframes float { 50% { transform: translateY(-10px); } }
+.float { animation: float 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .float { animation: none; } }
+@layer base { button, a { transition: transform .3s cubic-bezier(.22,1,.36,1), background-color .3s; } }
+button:active { transform: scale(.96); }
+@keyframes fill { from { transform: scaleX(0); } }
+.fill { animation: fill .9s ease-out both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.rise { animation: rise .5s cubic-bezier(.22,1,.36,1) both; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) *, :root:not([data-motion="on"]) *::before, :root:not([data-motion="on"]) *::after { animation: none !important; transition: none !important; } }
+.lift { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s; box-shadow: 0 2px 8px rgb(249 115 22 / .12); }
+.lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(249 115 22 / .28); }
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px; }
+  @layer base { button, select { min-height: 40px; } }
+  .scale-125 { scale: 1; }
+  h1 { overflow-wrap: anywhere; }
+}
