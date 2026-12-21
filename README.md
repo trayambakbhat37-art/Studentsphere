@@ -8,6 +8,7 @@ A study-sharing site for college students. React, TypeScript and Tailwind on the
 2. In its SQL Editor, run these in order:
    - `supabase/migrations/20261221_studysphere_schema.sql` (once)
    - `supabase/migrations/20261222_fix_review_issues.sql`
+   - `supabase/migrations/20261223_resource_media_types.sql`
 3. In Authentication, URL Configuration, set the Site URL and add these redirect URLs for your site's address (for local use, `http://localhost:5173`):
    - `http://localhost:5173/home`
    - `http://localhost:5173/reset-password`

@@ -16,7 +16,23 @@ export interface Resource {
   createdAt?: string;
 }
 
-export const types = ["PDF notes", "PPT", "Document", "YouTube lecture", "Google Drive", "Study guide"];
+export const types = [
+  "PDF notes",
+  "PPT",
+  "Document",
+  "Text notes",
+  "Image",
+  "Video",
+  "Audio",
+  "YouTube lecture",
+  "Google Drive",
+  "Study guide",
+];
+
+export type ResourceKind = "image" | "video" | "audio" | "pdf" | "slides" | "document" | "text" | "other";
+
+export const MAX_FILE_MB = 50;
+const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
 
 const mimeTypes: Record<string, string> = {
   pdf: "application/pdf",
@@ -24,7 +40,113 @@ const mimeTypes: Record<string, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ppt: "application/vnd.ms-powerpoint",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 };
+
+export const allowedFileAccept = Object.keys(mimeTypes).map((ext) => `.${ext}`).join(",");
+
+const kindByExt: Record<string, ResourceKind> = {
+  pdf: "pdf",
+  doc: "document",
+  docx: "document",
+  xls: "document",
+  xlsx: "document",
+  ppt: "slides",
+  pptx: "slides",
+  txt: "text",
+  md: "text",
+  csv: "text",
+  png: "image",
+  jpg: "image",
+  jpeg: "image",
+  webp: "image",
+  gif: "image",
+  avif: "image",
+  mp3: "audio",
+  m4a: "audio",
+  wav: "audio",
+  ogg: "audio",
+  mp4: "video",
+  webm: "video",
+  mov: "video",
+};
+
+function fileExtension(name: string) {
+  const dot = name.lastIndexOf(".");
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : "";
+}
+
+export function validateResourceFile(file: File): string | null {
+  if (!mimeTypes[fileExtension(file.name)]) {
+    return `Choose a PDF, PPT, Word, Excel, text, image, audio or video file up to ${MAX_FILE_MB} MB.`;
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return `That file is larger than ${MAX_FILE_MB} MB.`;
+  }
+  return null;
+}
+
+export function typeForFileName(name: string) {
+  switch (kindByExt[fileExtension(name)]) {
+    case "image":
+      return "Image";
+    case "video":
+      return "Video";
+    case "audio":
+      return "Audio";
+    case "slides":
+      return "PPT";
+    case "text":
+      return "Text notes";
+    case "document":
+      return "Document";
+    default:
+      return "PDF notes";
+  }
+}
+
+const allowedLinkPattern =
+  /^https:\/\/((www\.)?youtube\.com|youtu\.be|drive\.google\.com|docs\.google\.com)\//;
+
+export function isAllowedResourceLink(url: string) {
+  return allowedLinkPattern.test(url);
+}
+
+export function typeForLink(url: string) {
+  return /^https:\/\/((www\.)?youtube\.com|youtu\.be)\//.test(url) ? "YouTube lecture" : "Google Drive";
+}
+
+export function resourceKind(type: string, filePath?: string): ResourceKind {
+  if (filePath) {
+    const kind = kindByExt[fileExtension(filePath)];
+    if (kind) return kind;
+  }
+  const label = type.toLowerCase();
+  if (label.includes("image") || label.includes("photo")) return "image";
+  if (label.includes("video")) return "video";
+  if (label.includes("audio")) return "audio";
+  if (label.includes("pdf")) return "pdf";
+  if (label.includes("ppt") || label.includes("slide")) return "slides";
+  if (label.includes("text")) return "text";
+  return "other";
+}
 
 export function useResources() {
   const { user } = useAuth();
@@ -137,12 +259,16 @@ export function useResources() {
     let filePath: string | null = null;
 
     if (params.file) {
+      const problem = validateResourceFile(params.file);
+      if (problem) throw new Error(problem);
       const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const storagePath = `${user.id}/${Date.now()}-${safeName}`;
       const { error: upErr } = await supabase.storage
         .from("study-resources")
         // Some systems report no file type, so take it from the extension.
-        .upload(storagePath, params.file, { contentType: mimeTypes[safeName.split(".").pop()!.toLowerCase()] });
+        .upload(storagePath, params.file, {
+          contentType: mimeTypes[fileExtension(safeName)] ?? params.file.type ?? "application/octet-stream",
+        });
       if (upErr) throw upErr;
       filePath = storagePath;
     }
@@ -170,13 +296,13 @@ export function useResources() {
     await fetchResources();
   };
 
-  const getFileUrl = async (filePath: string) => {
+  const getFileUrl = useCallback(async (filePath: string, expiresIn = 3600) => {
     const { data, error: urlErr } = await supabase.storage
       .from("study-resources")
-      .createSignedUrl(filePath, 300);
+      .createSignedUrl(filePath, expiresIn);
     if (urlErr) throw urlErr;
     return data.signedUrl;
-  };
+  }, []);
 
   const remove = async (resourceId: string) => {
     if (!user) return;

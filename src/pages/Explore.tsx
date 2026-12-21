@@ -1,10 +1,53 @@
-import { Bookmark, FileText, ThumbsUp } from "lucide-react";
-import { useState } from "react";
+import { AudioLines, Bookmark, FileImage, FileText, Presentation, ThumbsUp, Video } from "lucide-react";
+import { useEffect, useState } from "react";
 import { PillTabs } from "../components/common/Motion";
 import { EmptyState } from "../components/states";
 import { ButtonLink } from "../components/ui";
 import { useSubjects } from "../hooks/useSubjects";
-import { types, useResources } from "../services/resourceService";
+import { resourceKind, types, useResources, type ResourceKind } from "../services/resourceService";
+
+function MediaPreview({
+  filePath,
+  kind,
+  getFileUrl,
+}: {
+  filePath: string;
+  kind: ResourceKind;
+  getFileUrl: (filePath: string) => Promise<string>;
+}) {
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setUrl("");
+    setErr("");
+    getFileUrl(filePath)
+      .then((u) => {
+        if (active) setUrl(u);
+      })
+      .catch((e) => {
+        if (active) setErr(e instanceof Error ? e.message : "Could not open file.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [filePath, getFileUrl]);
+
+  if (err) return <p role="alert" className="mt-2 text-red-700">{err}</p>;
+  if (!url) return <p className="mt-2 text-muted">Loading preview…</p>;
+
+  return (
+    <div className="mt-2 space-y-2">
+      {kind === "image" && <img src={url} alt="" className="max-h-80 w-full rounded-xl bg-white object-contain" />}
+      {kind === "video" && <video controls preload="metadata" src={url} className="max-h-80 w-full rounded-xl bg-black" />}
+      {kind === "audio" && <audio controls preload="metadata" src={url} className="w-full" />}
+      <a href={url} target="_blank" rel="noopener noreferrer" className="block text-deep underline">
+        Open in new tab
+      </a>
+    </div>
+  );
+}
 
 export function Explore({ library = false }: { library?: boolean }) {
   const s = useResources();
@@ -89,10 +132,13 @@ export function Explore({ library = false }: { library?: boolean }) {
         {list.map((r) => {
           const kept = s.saved.includes(r.id);
           const liked = s.marked.includes(r.id);
+          const kind = resourceKind(r.type, r.filePath);
+          const isMedia = kind === "image" || kind === "video" || kind === "audio";
+          const Icon = kind === "image" ? FileImage : kind === "video" ? Video : kind === "audio" ? AudioLines : kind === "slides" ? Presentation : FileText;
           return (
             <article key={r.id} className="rise lift overflow-hidden rounded-2xl bg-white">
               <div className="flex h-24 items-end justify-between bg-linear-to-br from-brand to-sun p-4">
-                <FileText size={36} aria-hidden />
+                <Icon size={36} aria-hidden />
                 <span className="rounded-full bg-white px-3 py-1 text-xs">{r.type}</span>
               </div>
               <div className="p-4">
@@ -108,7 +154,10 @@ export function Explore({ library = false }: { library?: boolean }) {
                         Open link
                       </a>
                     )}
-                    {r.filePath && (
+                    {r.filePath && isMedia && (
+                      <MediaPreview filePath={r.filePath} kind={kind} getFileUrl={s.getFileUrl} />
+                    )}
+                    {r.filePath && !isMedia && (
                       <button
                         type="button"
                         onClick={() => void openStoredFile(r.filePath!)}

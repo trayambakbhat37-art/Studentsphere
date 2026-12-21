@@ -2,21 +2,42 @@ import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { ProgressButton } from "../components/common/Motion";
 import { useSubjects } from "../hooks/useSubjects";
-import { types, useResources } from "../services/resourceService";
+import {
+  allowedFileAccept,
+  isAllowedResourceLink,
+  MAX_FILE_MB,
+  typeForFileName,
+  typeForLink,
+  types,
+  useResources,
+  validateResourceFile,
+} from "../services/resourceService";
 
 export function Upload() {
   const { uploadAndAdd } = useResources();
   const go = useNavigate();
   const subjects = useSubjects();
   const [file, setFile] = useState<File>();
+  const [type, setType] = useState(types[0]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const field = "w-full rounded-xl border border-rule bg-white px-4 py-2.5";
 
   const pick = (f?: File) => {
-    const ok = f && /\.(pdf|pptx?|docx?)$/i.test(f.name) && f.size <= 20 * 1024 * 1024;
-    setFile(ok ? f : undefined);
-    setError(f && !ok ? "Choose a PDF, PPT or Word file up to 20 MB." : "");
+    if (!f) {
+      setFile(undefined);
+      setError("");
+      return;
+    }
+    const problem = validateResourceFile(f);
+    setFile(problem ? undefined : f);
+    setError(problem ?? "");
+    if (!problem) setType(typeForFileName(f.name));
+  };
+
+  const onLink = (value: string) => {
+    const url = value.trim();
+    if (isAllowedResourceLink(url)) setType(typeForLink(url));
   };
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -26,7 +47,7 @@ export function Upload() {
     const get = (k: string) => String(d.get(k)).trim();
     const url = get("url");
     if (!file && !url) return setError("Add a file or a link.");
-    if (url && !/^https:\/\/((www\.)?youtube\.com|youtu\.be|drive\.google\.com|docs\.google\.com)\//.test(url)) {
+    if (url && !isAllowedResourceLink(url)) {
       return setError("Use a YouTube or Google Drive link starting with https://");
     }
     setError("");
@@ -35,7 +56,7 @@ export function Upload() {
       await uploadAndAdd({
         title: get("title"),
         subject: get("subject"),
-        type: get("type"),
+        type,
         notes: get("notes"),
         url: url || undefined,
         file,
@@ -50,7 +71,9 @@ export function Upload() {
   return (
     <form onSubmit={submit} className="max-w-xl space-y-3">
       <h1 className="text-3xl">Upload resource</h1>
-      <p className="text-sm text-muted">Share PDF, PPT, Word files (up to 20 MB) or YouTube/Drive links.</p>
+      <p className="text-sm text-muted">
+        Share PDF, PPT, Word, Excel, text notes, images, audio or video (up to {MAX_FILE_MB} MB), or a YouTube/Google Drive link.
+      </p>
       <label
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
@@ -59,15 +82,22 @@ export function Upload() {
         }}
         className="block cursor-pointer rounded-2xl border-2 border-dashed border-brand bg-peach p-8 text-center"
       >
-        {file ? file.name : "Drop a file here, or choose one"}
+        {file ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)` : "Drop a file here, or choose one"}
         <input
           type="file"
-          accept=".pdf,.ppt,.pptx,.doc,.docx"
+          accept={allowedFileAccept}
           className="mx-auto mt-3 block max-w-full text-sm"
           onChange={(e) => pick(e.target.files?.[0])}
         />
       </label>
-      <input name="url" type="url" aria-label="Link" placeholder="Or paste a YouTube or Drive link" className={field} />
+      <input
+        name="url"
+        type="url"
+        aria-label="Link"
+        placeholder="Or paste a YouTube or Drive link"
+        className={field}
+        onChange={(e) => onLink(e.target.value)}
+      />
       <input name="title" required pattern=".*\S.*" maxLength={150} aria-label="Title" placeholder="Title" className={field} />
       <textarea name="notes" maxLength={1000} aria-label="Description" placeholder="Description" className={field} />
       <select name="subject" aria-label="Subject" className={field}>
@@ -75,7 +105,7 @@ export function Upload() {
           <option key={x}>{x}</option>
         ))}
       </select>
-      <select name="type" aria-label="Resource type" className={field}>
+      <select name="type" aria-label="Resource type" className={field} value={type} onChange={(e) => setType(e.target.value)}>
         {types.map((x) => (
           <option key={x}>{x}</option>
         ))}
