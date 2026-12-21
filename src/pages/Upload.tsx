@@ -4,10 +4,8 @@ import { ProgressButton } from "../components/common/Motion";
 import { useSubjects } from "../hooks/useSubjects";
 import {
   allowedFileAccept,
-  isAllowedResourceLink,
   MAX_FILE_MB,
   typeForFileName,
-  typeForLink,
   types,
   useResources,
   validateResourceFile,
@@ -39,21 +37,12 @@ export function Upload() {
     if (!problem) setType(typeForFileName(f.name));
   };
 
-  const onLink = (value: string) => {
-    const url = value.trim();
-    if (isAllowedResourceLink(url)) setType(typeForLink(url));
-  };
-
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    if (!file) return setError("Choose a file to upload.");
     const d = new FormData(e.currentTarget);
     const get = (k: string) => String(d.get(k)).trim();
-    const url = get("url");
-    if (!file && !url) return setError("Add a file or a link.");
-    if (url && !isAllowedResourceLink(url)) {
-      return setError("Use a YouTube or Google Drive link starting with https://");
-    }
     setError("");
     setBusy(true);
     try {
@@ -62,7 +51,6 @@ export function Upload() {
         subject: get("subject"),
         type,
         notes: get("notes"),
-        url: url || undefined,
         file,
       });
       go("/explore");
@@ -76,7 +64,7 @@ export function Upload() {
     <form onSubmit={submit} className="max-w-xl space-y-3">
       <h1 className="text-3xl">Upload resource</h1>
       <p className="text-sm text-muted">
-        Share PDF, PPT, Word, Excel, text notes, images, audio or video (up to {MAX_FILE_MB} MB), or a YouTube/Google Drive link.
+        Share PDF, PPT, Word, Excel, text notes, images, audio or video (up to {MAX_FILE_MB} MB).
       </p>
       <label
         onDragOver={(e) => e.preventDefault()}
@@ -94,14 +82,6 @@ export function Upload() {
           onChange={(e) => pick(e.target.files?.[0])}
         />
       </label>
-      <input
-        name="url"
-        type="url"
-        aria-label="Link"
-        placeholder="Or paste a YouTube or Drive link"
-        className={field}
-        onChange={(e) => onLink(e.target.value)}
-      />
       <input name="title" required pattern=".*\S.*" maxLength={150} aria-label="Title" placeholder="Title" className={field} />
       <textarea name="notes" maxLength={1000} aria-label="Description" placeholder="Description" className={field} />
       <select name="subject" aria-label="Subject" className={field}>

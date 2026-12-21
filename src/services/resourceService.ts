@@ -24,8 +24,6 @@ export const types = [
   "Image",
   "Video",
   "Audio",
-  "YouTube lecture",
-  "Google Drive",
   "Study guide",
 ];
 
@@ -120,17 +118,6 @@ export function typeForFileName(name: string) {
     default:
       return "PDF notes";
   }
-}
-
-const allowedLinkPattern =
-  /^https:\/\/((www\.)?youtube\.com|youtu\.be|drive\.google\.com|docs\.google\.com)\//;
-
-export function isAllowedResourceLink(url: string) {
-  return allowedLinkPattern.test(url);
-}
-
-export function typeForLink(url: string) {
-  return /^https:\/\/((www\.)?youtube\.com|youtu\.be)\//.test(url) ? "YouTube lecture" : "Google Drive";
 }
 
 export function resourceKind(type: string, filePath?: string): ResourceKind {
@@ -252,26 +239,21 @@ export function useResources() {
     subject: string;
     type: string;
     notes: string;
-    url?: string;
-    file?: File;
+    file: File;
   }) => {
     if (!user) throw new Error("You must be signed in to upload.");
-    let filePath: string | null = null;
-
-    if (params.file) {
-      const problem = validateResourceFile(params.file);
-      if (problem) throw new Error(problem);
-      const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storagePath = `${user.id}/${Date.now()}-${safeName}`;
-      const { error: upErr } = await supabase.storage
-        .from("study-resources")
-        // Some systems report no file type, so take it from the extension.
-        .upload(storagePath, params.file, {
-          contentType: mimeTypes[fileExtension(safeName)] ?? params.file.type ?? "application/octet-stream",
-        });
-      if (upErr) throw upErr;
-      filePath = storagePath;
-    }
+    const problem = validateResourceFile(params.file);
+    if (problem) throw new Error(problem);
+    const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storagePath = `${user.id}/${Date.now()}-${safeName}`;
+    const { error: upErr } = await supabase.storage
+      .from("study-resources")
+      // Some systems report no file type, so take it from the extension.
+      .upload(storagePath, params.file, {
+        contentType: mimeTypes[fileExtension(safeName)] ?? params.file.type ?? "application/octet-stream",
+      });
+    if (upErr) throw upErr;
+    const filePath = storagePath;
 
     const { data: subjectRow } = await supabase
       .from("subjects")
@@ -286,10 +268,9 @@ export function useResources() {
       description: params.notes,
       resource_type: params.type,
       file_path: filePath,
-      external_url: params.url ?? null,
     });
     if (insErr) {
-      if (filePath) await supabase.storage.from("study-resources").remove([filePath]);
+      await supabase.storage.from("study-resources").remove([filePath]);
       throw insErr;
     }
 
