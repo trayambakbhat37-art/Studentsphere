@@ -10,6 +10,7 @@ export function ResetPassword() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const card = "rise mx-auto my-12 max-w-sm space-y-3 rounded-3xl bg-white p-8 shadow-xl";
+  const field = "w-full rounded-full bg-wash px-4 py-3 transition-all duration-300 focus:bg-white focus:shadow-md";
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -41,10 +42,13 @@ export function ResetPassword() {
     <form onSubmit={submit} className={card}>
       <h1 className="text-3xl">Set a new password</h1>
       {[["password", "New password (8+ characters)"], ["confirm", "Confirm new password"]].map(([name, label]) => (
-        <input key={name} name={name} type="password" required minLength={8} autoComplete="new-password" aria-label={label} placeholder={label} className="w-full rounded-xl bg-wash px-4 py-3" />
+        <input key={name} name={name} type="password" required minLength={8} autoComplete="new-password" aria-label={label} placeholder={label} className={field} />
       ))}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <button disabled={busy} className="w-full rounded-full bg-brand py-3 font-medium disabled:opacity-60">
+      {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+      <button
+        disabled={busy}
+        className="w-full rounded-full bg-brand py-3 font-medium text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0 disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:bg-brand disabled:hover:shadow-sm"
+      >
         {busy ? "Saving…" : "Save password"}
       </button>
     </form>

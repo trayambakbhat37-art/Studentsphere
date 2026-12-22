@@ -194,10 +194,11 @@ export function useResources() {
     );
 
     if (user) {
-      const { data: bmData } = await supabase
+      const { data: bmData, error: bmErr } = await supabase
         .from("bookmarks")
         .select("resource_id")
         .eq("user_id", user.id);
+      if (bmErr) setError(bmErr.message);
       setSaved((bmData ?? []).map((b) => b.resource_id));
     } else {
       setSaved([]);
@@ -242,6 +243,7 @@ export function useResources() {
     file: File;
   }) => {
     if (!user) throw new Error("You must be signed in to upload.");
+    if (!params.title.trim()) throw new Error("Add a title for your resource.");
     const problem = validateResourceFile(params.file);
     if (problem) throw new Error(problem);
     const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -286,19 +288,35 @@ export function useResources() {
   }, []);
 
   const remove = async (resourceId: string) => {
-    if (!user) return;
+    if (!user) {
+      setError("You must be signed in to delete resources.");
+      return false;
+    }
+    setError("");
     const target = all.find((r) => r.id === resourceId);
-    const { error: delErr } = await supabase
+    const { data: deleted, error: delErr } = await supabase
       .from("resources")
       .delete()
       .eq("id", resourceId)
-      .eq("user_id", user.id);
-    if (delErr) return setError("Couldn’t delete that resource. Please try again.");
+      .eq("user_id", user.id)
+      .select("id");
+    if (delErr) {
+      setError("Couldn’t delete that resource. Please try again.");
+      return false;
+    }
+    if (!deleted?.length) {
+      setError("You can only delete resources you uploaded.");
+      return false;
+    }
 
     if (target?.filePath) {
-      await supabase.storage.from("study-resources").remove([target.filePath]);
+      const { error: fileErr } = await supabase.storage.from("study-resources").remove([target.filePath]);
+      if (fileErr) console.warn("Could not remove resource file from storage:", fileErr.message);
     }
     setAll((l) => l.filter((x) => x.id !== resourceId));
+    setSaved((l) => l.filter((x) => x !== resourceId));
+    setMarked((l) => l.filter((x) => x !== resourceId));
+    return true;
   };
 
   const added = user ? all.filter((r) => r.userId === user.id) : [];

@@ -12,14 +12,21 @@ export function useHighlights() {
       .select("title, user_id, profiles:user_id (username), subjects:subject_id (name), resource_helpful (user_id)")
       .order("created_at", { ascending: false })
       .limit(500)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) return;
         const rows = (data ?? []) as any[];
-        const helpful = [...rows].sort((a, b) => b.resource_helpful.length - a.resource_helpful.length);
-        setResources(helpful.slice(0, 3).map((r) => [r.title, r.subjects?.name || "General"]));
+        const helpful = [...rows].sort((a, b) => (b.resource_helpful?.length ?? 0) - (a.resource_helpful?.length ?? 0));
+        setResources(
+          helpful.slice(0, 3).map((r) => {
+            const subject = Array.isArray(r.subjects) ? r.subjects[0] : r.subjects;
+            return [r.title, subject?.name || "General"];
+          }),
+        );
 
         const byUser = new Map<string, { name: string; count: number }>();
         for (const r of rows) {
-          const entry = byUser.get(r.user_id) ?? { name: r.profiles?.username || "student", count: 0 };
+          const profile = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
+          const entry = byUser.get(r.user_id) ?? { name: profile?.username || profile?.full_name || "student", count: 0 };
           entry.count += 1;
           byUser.set(r.user_id, entry);
         }

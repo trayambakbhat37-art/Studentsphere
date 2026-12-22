@@ -15,30 +15,35 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
   const [editingComment, setEditingComment] = useState("");
   const [commentDraft, setCommentDraft] = useState("");
   const [posting, setPosting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   // Runs a change and tells the user if it did not reach the server.
   const run = async (action: Promise<boolean>, success = "") => {
     setNote("");
     const ok = await action;
-    setNote(ok ? success : "That didn’t save. Please try again.");
+    setNote(ok ? success : "That didn’t go through. Please try again.");
     return ok;
   };
   const mine = store.votes[post.id] ?? 0;
   const saved = store.saved.includes(post.id);
   const isOwner = user?.id === post.userId;
-  const btn = "flex items-center gap-1.5 rounded-md p-2 text-sm hover:bg-wash";
+  const iconBtn = "grid size-10 place-items-center rounded-full hover:bg-wash";
+  const btn = "flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium hover:bg-wash";
   const share = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: post.title, text: post.body });
-      else {
+      if (navigator.share) {
+        await navigator.share({ title: post.title, text: post.body });
+        setNote("Shared");
+      } else {
         await navigator.clipboard.writeText(`${post.title} (StudySphere)`);
         setNote("Title copied");
       }
-    } catch {
-      setNote("Couldn’t copy");
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setNote("Couldn’t share");
     }
   };
   return (
-    <article className="rounded-xl border border-rule bg-white p-4 sm:p-5">
+    <article className="rounded-2xl border border-rule bg-white p-4 shadow-sm transition-shadow duration-300 hover:shadow-md sm:p-5">
       <p className="flex items-center gap-2 text-sm text-muted">
         <span className="grid size-7 place-items-center rounded-full bg-ink text-xs text-white">
           {(post.author[0] || "S").toUpperCase()}
@@ -50,25 +55,35 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
           className="mt-3 space-y-2"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await run(store.edit(post.id, editTitle.trim(), editBody.trim()))) setEditing(false);
+            const title = editTitle.trim();
+            const body = editBody.trim();
+            if (!title || !body) {
+              setNote("Title and details can’t be empty.");
+              return;
+            }
+            if (await run(store.edit(post.id, title, body))) setEditing(false);
           }}
         >
           <input
             value={editTitle}
             onChange={(e) => setEditTitle(e.target.value)}
             required
-            className="w-full rounded-md border border-rule px-3 py-2 font-medium"
+            maxLength={150}
+            aria-label="Post title"
+            className="w-full rounded-full border border-rule bg-white px-4 py-2 font-medium"
           />
           <textarea
             value={editBody}
             onChange={(e) => setEditBody(e.target.value)}
             required
+            maxLength={2000}
             rows={3}
-            className="w-full rounded-md border border-rule px-3 py-2 text-sm"
+            aria-label="Post details"
+            className="w-full rounded-2xl border border-rule bg-white px-4 py-2 text-sm"
           />
           <div className="flex gap-2">
-            <button className="rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white">Save</button>
-            <button type="button" onClick={() => setEditing(false)} className="rounded-md px-3 py-1.5 text-sm">
+            <button className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-ink shadow-sm hover:bg-coral">Save</button>
+            <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 py-1.5 text-sm font-medium hover:bg-wash">
               Cancel
             </button>
           </div>
@@ -80,17 +95,17 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
         </>
       )}
       {post.attachment && (
-        <p className="mt-3 flex items-center gap-2 rounded-lg bg-wash p-3 text-sm">
+        <p className="mt-3 flex items-center gap-2 rounded-2xl bg-wash p-3 text-sm">
           <FileText size={18} aria-hidden />
           {post.attachment}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-1">
-        <button className={btn} aria-label="Upvote" aria-pressed={mine === 1} onClick={() => void run(store.vote(post.id, 1))}>
+        <button className={iconBtn} aria-label="Upvote" aria-pressed={mine === 1} onClick={() => void run(store.vote(post.id, 1))}>
           <ArrowBigUp size={18} className={mine === 1 ? "fill-brand text-deep" : ""} />
         </button>
         <span className="min-w-6 text-center text-sm font-semibold">{post.votes + mine}</span>
-        <button className={btn} aria-label="Downvote" aria-pressed={mine === -1} onClick={() => void run(store.vote(post.id, -1))}>
+        <button className={iconBtn} aria-label="Downvote" aria-pressed={mine === -1} onClick={() => void run(store.vote(post.id, -1))}>
           <ArrowBigDown size={18} className={mine === -1 ? "fill-ink" : ""} />
         </button>
         <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -120,19 +135,35 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
         )}
         {isOwner && (
           <>
-            <button className={btn} aria-label="Edit post" onClick={() => setEditing(!editing)}>
+            <button
+              className={btn}
+              aria-label="Edit post"
+              aria-expanded={editing}
+              onClick={() => {
+                if (!editing) {
+                  setEditTitle(post.title);
+                  setEditBody(post.body);
+                }
+                setEditing(!editing);
+              }}
+            >
               <Pencil size={16} />
               Edit
             </button>
             <button
-              className={`${btn} text-red-600`}
+              disabled={deleting}
+              className={`${btn} text-red-600 hover:bg-red-50 disabled:cursor-wait disabled:opacity-60`}
               aria-label="Delete post"
-              onClick={() => {
-                if (window.confirm("Delete this post?")) void run(store.remove(post.id));
+              onClick={async () => {
+                if (deleting) return;
+                if (!window.confirm("Delete this post? This can’t be undone.")) return;
+                setDeleting(true);
+                const ok = await run(store.remove(post.id));
+                if (!ok) setDeleting(false);
               }}
             >
               <Trash2 size={16} />
-              Delete
+              {deleting ? "Deleting…" : "Delete"}
             </button>
           </>
         )}
@@ -146,24 +177,57 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
             editingComment === c.id ? (
               <form
                 key={c.id}
-                className="flex gap-2 py-1"
+                className="flex flex-wrap items-center gap-2 py-1.5"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (commentDraft.trim() && (await run(store.editComment(post.id, c.id, commentDraft.trim())))) setEditingComment("");
+                  const draft = commentDraft.trim();
+                  if (!draft) {
+                    setNote("Comment can’t be empty.");
+                    return;
+                  }
+                  if (await run(store.editComment(post.id, c.id, draft))) setEditingComment("");
                 }}
               >
-                <input aria-label="Edit comment" required maxLength={500} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)} className="min-w-0 flex-1 rounded-md border border-rule px-3 py-1" />
-                <button className="font-medium text-deep">Save</button>
-                <button type="button" onClick={() => setEditingComment("")}>Cancel</button>
+                <input
+                  aria-label="Edit comment"
+                  required
+                  maxLength={500}
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  className="min-w-0 flex-1 rounded-full border border-rule bg-white px-4 py-1.5"
+                />
+                <button className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-medium text-ink shadow-sm hover:bg-coral">Save</button>
+                <button type="button" onClick={() => setEditingComment("")} className="rounded-full px-3.5 py-1.5 text-sm font-medium hover:bg-wash">
+                  Cancel
+                </button>
               </form>
             ) : (
-              <p key={c.id} className="py-1">
-                <b>{c.author}</b> {c.content}
+              <p key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
+                <span>
+                  <b>{c.author}</b> {c.content}
+                </span>
                 {c.userId === user?.id && (
-                  <>
-                    <button type="button" className="ml-2 text-deep underline" onClick={() => { setEditingComment(c.id); setCommentDraft(c.content); }}>Edit</button>
-                    <button type="button" className="ml-2 text-red-600 underline" onClick={() => { if (window.confirm("Delete this comment?")) void run(store.removeComment(post.id, c.id)); }}>Delete</button>
-                  </>
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded-full px-2.5 py-1 text-xs font-medium text-deep hover:bg-wash"
+                      onClick={() => {
+                        setEditingComment(c.id);
+                        setCommentDraft(c.content);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      onClick={() => {
+                        if (window.confirm("Delete this comment?")) void run(store.removeComment(post.id, c.id));
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </span>
                 )}
               </p>
             ),
@@ -185,9 +249,11 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
               onChange={(e) => setText(e.target.value)}
               maxLength={500}
               placeholder="Add a comment"
-              className="min-w-0 flex-1 rounded-md border border-rule px-3 py-2"
+              className="min-w-0 flex-1 rounded-full border border-rule bg-white px-4 py-2"
             />
-            <button disabled={posting} className="rounded-md bg-brand px-4 font-medium text-white disabled:opacity-60">Post</button>
+            <button disabled={posting} className="rounded-full bg-brand px-4 font-medium text-ink shadow-sm hover:bg-coral disabled:opacity-60">
+              Post
+            </button>
           </form>
         </div>
       )}

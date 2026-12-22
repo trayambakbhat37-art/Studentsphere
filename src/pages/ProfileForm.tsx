@@ -47,6 +47,12 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
     if (profile.avatar_url) setPhoto(profile.avatar_url);
   }, [profile, register, user?.email]);
 
+  useEffect(() => {
+    return () => {
+      if (photo.startsWith("blob:")) URL.revokeObjectURL(photo);
+    };
+  }, [photo]);
+
   const set = (k: string, v: string) => {
     setData((d) => ({ ...d, [k]: v }));
     setMessage("");
@@ -54,7 +60,10 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
   };
 
   const done = Math.round((fields.filter(([k]) => data[k]?.trim()).length / fields.length) * 100);
-  const input = "mt-1 w-full rounded-lg bg-wash px-3 py-2.5 user-invalid:outline-2 user-invalid:outline-red-600";
+  const inputBase =
+    "mt-1 w-full bg-wash px-4 py-2.5 transition-all duration-300 focus:bg-white focus:shadow-md user-invalid:outline-2 user-invalid:outline-red-600";
+  const input = `${inputBase} rounded-full`;
+  const areaInput = `${inputBase} rounded-2xl`;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,6 +148,10 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
         }
       }
 
+      if (avatarFile && avatarUrl) {
+        setAvatarFile(null);
+        setPhoto(avatarUrl);
+      }
       setBusy(false);
       if (register) {
         if (hasSession) {
@@ -168,7 +181,7 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
         <progress value={done} max={100} className="h-2 w-full accent-brand" />
         <label className="my-5 flex cursor-pointer items-center gap-4">
           {photo ? (
-            <img src={photo} alt="Preview" className="size-24 rounded-full object-cover" />
+            <img src={photo} alt="Preview" className="size-24 rounded-full object-cover shadow-sm" />
           ) : (
             <span className="grid size-24 place-items-center rounded-full bg-sky text-3xl font-bold">
               {data.first?.[0]?.toUpperCase() || "+"}
@@ -176,20 +189,26 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
           )}
           <span className="text-sm">
             Profile picture
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              className="mt-1 block max-w-52"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file && (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5 * 1024 * 1024)) {
-                  setError("Choose a PNG, JPG, WebP or GIF up to 5 MB.");
-                } else if (file) {
-                  setAvatarFile(file);
-                  setPhoto(URL.createObjectURL(file));
-                }
-              }}
-            />
+            <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-medium text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-deep">
+              {photo ? "Change photo" : "Choose photo"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file && (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 5 * 1024 * 1024)) {
+                    setError("Choose a PNG, JPG, WebP or GIF up to 5 MB.");
+                  } else if (file) {
+                    setError("");
+                    setAvatarFile(file);
+                    setPhoto(URL.createObjectURL(file));
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </span>
+            <span className="mt-1.5 block text-xs text-muted">PNG, JPG, WebP or GIF up to 5 MB</span>
           </span>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -230,7 +249,9 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
                   onClick={() =>
                     set("interests", (on ? list.filter((x) => x !== name) : [...list, name]).join("|"))
                   }
-                  className={`rounded-full px-3 py-1.5 text-sm ${on ? "bg-brand text-ink" : "bg-wash"}`}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${
+                    on ? "bg-brand text-ink hover:bg-coral" : "bg-wash hover:bg-peach"
+                  }`}
                 >
                   {name}
                 </button>
@@ -240,12 +261,12 @@ export function ProfileForm({ register = false }: { register?: boolean }) {
         </fieldset>
         <label className="mt-5 block text-sm font-medium">
           Short bio
-          <textarea maxLength={300} value={data.bio ?? ""} onChange={(e) => set("bio", e.target.value)} className={input} />
+          <textarea maxLength={300} value={data.bio ?? ""} onChange={(e) => set("bio", e.target.value)} className={areaInput} />
         </label>
         <div className="mt-5">
-          <ProgressButton busy={busy} label={register ? "Create profile" : "Save changes"} />
+          <ProgressButton busy={busy} label={register ? "Create profile" : "Save changes"} busyLabel={register ? "Creating…" : "Saving…"} />
         </div>
-        {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="mt-2 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
         {message && <p role="status" className="mt-2 text-sm text-deep">{message}</p>}
       </form>
     </div>

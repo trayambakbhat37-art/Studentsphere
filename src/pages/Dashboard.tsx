@@ -45,9 +45,15 @@ export function Dashboard({ savedOnly = false }: { savedOnly?: boolean }) {
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{stats.map(([label, n, tone]) => <div key={label} className="rounded-2xl bg-white p-4 shadow-sm"><span className={`block h-1.5 w-8 rounded-full ${tone}`} /><dd className="mt-2 text-2xl font-bold">{n}</dd><dt className="text-sm text-muted">{label}</dt></div>)}</dl>
         </>}
         {store.error && <p role="alert" className="text-sm text-red-600">{store.error}</p>}
-        <input type="search" aria-label="Search posts" placeholder="Search posts and subjects" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-2/3 rounded-full border border-rule bg-white px-4 py-3 transition-all duration-300 sm:focus:w-full focus:shadow-lg" />
+        <input type="search" aria-label="Search posts" placeholder="Search posts and subjects" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full rounded-full border border-rule bg-white px-4 py-3 shadow-sm transition-all duration-300 focus:shadow-lg sm:w-2/3 sm:focus:w-full" />
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={() => setCreating(true)} className="rounded-sm bg-brand px-5 py-2.5 text-sm font-medium text-white">Create post</button>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="inline-flex items-center justify-center rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0"
+          >
+            Create post
+          </button>
           <ButtonLink to="/upload" quiet>Share resource</ButtonLink>
           <div className="ml-auto"><PillTabs options={["trending", "latest"]} value={sort} onChange={setSort} /></div>
         </div>
@@ -57,7 +63,17 @@ export function Dashboard({ savedOnly = false }: { savedOnly?: boolean }) {
       <aside className="mt-10 space-y-6 text-sm xl:mt-0">
         <section><h2 className="mb-2 text-lg">Subjects</h2>
           <div className="flex flex-wrap gap-2">{subjects.map((s) => (
-            <button key={s} aria-pressed={subject === s} onClick={() => setSubject(subject === s ? "" : s)} className={`rounded-md border px-3 py-1.5 ${subject === s ? "border-brand bg-brand text-ink" : "border-rule bg-white"}`}>{s}</button>))}</div>
+            <button
+              key={s}
+              type="button"
+              aria-pressed={subject === s}
+              onClick={() => setSubject(subject === s ? "" : s)}
+              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${
+                subject === s ? "border-brand bg-brand text-ink hover:bg-coral" : "border-rule bg-white hover:border-brand hover:bg-wash"
+              }`}
+            >
+              {s}
+            </button>))}</div>
         </section>
         {[["Helpful resources", resources], ["Top contributors", contributors]].map(([title, rows]) => (
           <section key={title as string}><h2 className="mb-1 text-lg">{title as string}</h2>

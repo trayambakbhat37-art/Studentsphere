@@ -22,16 +22,24 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -
 :focus-visible { outline: 2px solid var(--color-deep); outline-offset: 3px; }
 @keyframes float { 50% { transform: translateY(-10px); } }
 .float { animation: float 5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .float { animation: none; } }
-@layer base { button, a { transition: transform .3s cubic-bezier(.22,1,.36,1), background-color .3s; } }
-button:active { transform: scale(.96); }
 @keyframes fill { from { transform: scaleX(0); } }
 .fill { animation: fill .9s ease-out both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-.rise { animation: rise .5s cubic-bezier(.22,1,.36,1) both; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) *, :root:not([data-motion="on"]) *::before, :root:not([data-motion="on"]) *::after { animation: none !important; transition: none !important; } }
-.lift { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s; box-shadow: 0 2px 8px rgb(249 115 22 / .12); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(.99); } }
+.rise { animation: rise .55s cubic-bezier(.22, 1, .36, 1) both; }
+@layer base {
+  button, a {
+    transition-property: transform, translate, scale, background-color, color, border-color, box-shadow, opacity;
+    transition-duration: .3s;
+    transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+  button:not(:disabled) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  button:not(:disabled):active { transform: scale(.96); }
+  input, select, textarea { transition: border-color .3s, box-shadow .3s, background-color .3s; }
+}
+.lift { transition: transform .4s cubic-bezier(.22, 1, .36, 1), translate .4s cubic-bezier(.22, 1, .36, 1), box-shadow .4s cubic-bezier(.22, 1, .36, 1); box-shadow: 0 2px 8px rgb(249 115 22 / .12); }
 .lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(249 115 22 / .28); }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) *, :root:not([data-motion="on"]) *::before, :root:not([data-motion="on"]) *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 767px) {
   input, select, textarea { font-size: 16px; }
   @layer base { button, select { min-height: 40px; } }

@@ -132,16 +132,26 @@ export function usePosts() {
 
   const editComment = async (postId: string, commentId: string, content: string) => {
     if (!user) return false;
-    const { error: editError } = await supabase.from("comments").update({ content }).eq("id", commentId).eq("user_id", user.id);
-    if (editError) return false;
+    const { data: updated, error: editError } = await supabase
+      .from("comments")
+      .update({ content })
+      .eq("id", commentId)
+      .eq("user_id", user.id)
+      .select("id");
+    if (editError || !updated?.length) return false;
     setPosts((p) => p.map((x) => (x.id === postId ? { ...x, comments: x.comments.map((c) => (c.id === commentId ? { ...c, content } : c)) } : x)));
     return true;
   };
 
   const removeComment = async (postId: string, commentId: string) => {
     if (!user) return false;
-    const { error: deleteError } = await supabase.from("comments").delete().eq("id", commentId).eq("user_id", user.id);
-    if (deleteError) return false;
+    const { data: deleted, error: deleteError } = await supabase
+      .from("comments")
+      .delete()
+      .eq("id", commentId)
+      .eq("user_id", user.id)
+      .select("id");
+    if (deleteError || !deleted?.length) return false;
     setPosts((p) => p.map((x) => (x.id === postId ? { ...x, comments: x.comments.filter((c) => c.id !== commentId) } : x)));
     return true;
   };
@@ -175,25 +185,33 @@ export function usePosts() {
 
   const edit = async (postId: string, title: string, body: string) => {
     if (!user) return false;
-    const { error: updateErr } = await supabase
+    const { data: updated, error: updateErr } = await supabase
       .from("posts")
       .update({ title, body })
       .eq("id", postId)
-      .eq("user_id", user.id);
-    if (updateErr) return false;
+      .eq("user_id", user.id)
+      .select("id");
+    if (updateErr || !updated?.length) return false;
     setPosts((p) => p.map((x) => (x.id === postId ? { ...x, title, body } : x)));
     return true;
   };
 
   const remove = async (postId: string) => {
     if (!user) return false;
-    const { error: delErr } = await supabase
+    const { data: deleted, error: delErr } = await supabase
       .from("posts")
       .delete()
       .eq("id", postId)
-      .eq("user_id", user.id);
-    if (delErr) return false;
+      .eq("user_id", user.id)
+      .select("id");
+    if (delErr || !deleted?.length) return false;
     setPosts((p) => p.filter((x) => x.id !== postId));
+    setSaved((s) => s.filter((x) => x !== postId));
+    setVotes((v) => {
+      const next = { ...v };
+      delete next[postId];
+      return next;
+    });
     return true;
   };
 

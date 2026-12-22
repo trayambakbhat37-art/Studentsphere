@@ -1,10 +1,32 @@
-import { AudioLines, Bookmark, FileImage, FileText, Presentation, ThumbsUp, Video } from "lucide-react";
+import {
+  AudioLines,
+  Bookmark,
+  Download,
+  ExternalLink,
+  FileImage,
+  FileText,
+  Presentation,
+  ThumbsUp,
+  Trash2,
+  Video,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { PillTabs } from "../components/common/Motion";
 import { EmptyState } from "../components/states";
 import { ButtonLink } from "../components/ui";
+import { useAuth } from "../hooks/useAuth";
 import { useSubjects } from "../hooks/useSubjects";
 import { resourceKind, types, useResources, type ResourceKind } from "../services/resourceService";
+
+const openInNewTab = (href: string) => {
+  const link = document.createElement("a");
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+};
 
 function MediaPreview({
   filePath,
@@ -38,11 +60,17 @@ function MediaPreview({
   if (!url) return <p className="mt-2 text-muted">Loading preview…</p>;
 
   return (
-    <div className="mt-2 space-y-2">
-      {kind === "image" && <img src={url} alt="" className="max-h-80 w-full rounded-xl bg-white object-contain" />}
-      {kind === "video" && <video controls preload="metadata" src={url} className="max-h-80 w-full rounded-xl bg-black" />}
+    <div className="mt-3 space-y-2">
+      {kind === "image" && <img src={url} alt="" className="max-h-80 w-full rounded-2xl bg-white object-contain" />}
+      {kind === "video" && <video controls preload="metadata" src={url} className="max-h-80 w-full rounded-2xl bg-black" />}
       {kind === "audio" && <audio controls preload="metadata" src={url} className="w-full" />}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="block text-deep underline">
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-deep shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0"
+      >
+        <ExternalLink size={15} aria-hidden />
         Open in new tab
       </a>
     </div>
@@ -51,6 +79,7 @@ function MediaPreview({
 
 export function Explore({ library = false }: { library?: boolean }) {
   const s = useResources();
+  const { user } = useAuth();
   const subjects = useSubjects();
   const [q, setQ] = useState("");
   const [subject, setSubject] = useState("");
@@ -59,35 +88,58 @@ export function Explore({ library = false }: { library?: boolean }) {
   const [tab, setTab] = useState("saved");
   const [open, setOpen] = useState("");
   const [fileError, setFileError] = useState("");
+  const [deleting, setDeleting] = useState("");
 
-  let list = s.all.filter(
+  const inLibrary = (r: (typeof s.all)[number]) =>
+    !library || (tab === "saved" ? s.saved.includes(r.id) : s.added.some((a) => a.id === r.id));
+  const matching = s.all.filter(
     (r) =>
-      (!library || (tab === "saved" ? s.saved.includes(r.id) : s.added.some((a) => a.id === r.id))) &&
+      inLibrary(r) &&
       (!subject || r.subject === subject) &&
       (!type || r.type === type) &&
-      `${r.title} ${r.subject} ${r.notes}`.toLowerCase().includes(q.toLowerCase())
+      `${r.title} ${r.subject} ${r.notes}`.toLowerCase().includes(q.toLowerCase()),
   );
+  let list = matching;
   if (sort === "helpful") list = [...list].sort((a, b) => b.helpful - a.helpful);
+  const hasItems = s.all.some(inLibrary);
 
-  const field = "rounded-full border border-rule bg-white px-4 py-2 text-sm";
-  const chip = "flex items-center gap-1.5 rounded-full bg-wash px-3 py-1.5 text-sm";
+  const field = "rounded-full border border-rule bg-white px-4 py-2 text-sm shadow-sm transition-all duration-300 hover:border-brand focus:shadow-md";
+  const chipBase =
+    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-wait disabled:opacity-60";
+  const chip = (active: boolean) => `${chipBase} ${active ? "bg-brand text-ink hover:bg-coral" : "bg-wash text-ink hover:bg-peach"}`;
+  const actionButton =
+    "inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-1.5 text-sm font-medium text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0";
 
   async function openStoredFile(filePath: string) {
     setFileError("");
     try {
       const signedUrl = await s.getFileUrl(filePath);
-      window.open(signedUrl, "_blank", "noopener,noreferrer");
+      openInNewTab(signedUrl);
     } catch (err) {
       setFileError(err instanceof Error ? err.message : "Could not open file.");
     }
   }
+
+  async function deleteResource(id: string) {
+    if (deleting) return;
+    if (!window.confirm("Delete this upload? The post and its file will be removed permanently.")) return;
+    setFileError("");
+    setDeleting(id);
+    const ok = await s.remove(id);
+    setDeleting("");
+    if (ok) setOpen((current) => (current === id ? "" : current));
+  }
+
+  const emptyAction = library && tab === "saved"
+    ? { to: "/explore", label: "Browse resources" }
+    : { to: "/upload", label: "Upload a resource" };
 
   return (
     <div className="space-y-5">
       <h1 className="text-3xl">{library ? "My library" : "Explore resources"}</h1>
       {library && (
         <div className="flex flex-wrap items-center gap-3">
-          <PillTabs options={["saved", "uploads"]} value={tab} onChange={setTab} />
+          <PillTabs options={["saved", "uploads"]} value={tab} onChange={(next) => { setTab(next); setOpen(""); }} />
           <ButtonLink to="/saved" quiet>Saved posts</ButtonLink>
         </div>
       )}
@@ -97,7 +149,7 @@ export function Explore({ library = false }: { library?: boolean }) {
         placeholder="Search topics, notes or lectures…"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className={`${field} w-full py-3`}
+        className={`${field} w-full py-3 focus:bg-white`}
       />
       <div className="flex flex-wrap gap-2">
         <select aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} className={field}>
@@ -115,31 +167,34 @@ export function Explore({ library = false }: { library?: boolean }) {
         <PillTabs options={["latest", "helpful"]} value={sort} onChange={setSort} />
       </div>
       {(s.error || fileError) && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">
           {s.error || fileError}
         </p>
       )}
       {s.loading ? (
         <p className="text-sm text-muted">Loading resources…</p>
       ) : !list.length ? (
-        <EmptyState title="Nothing here yet">
-          <ButtonLink to={library && tab === "uploads" ? "/upload" : "/explore"}>
-            {library && tab === "uploads" ? "Upload a resource" : "Browse resources"}
-          </ButtonLink>
+        <EmptyState title={hasItems ? "No matching resources" : "Nothing here yet"}>
+          {hasItems ? (
+            <p>Try a different search or filter.</p>
+          ) : (
+            <ButtonLink to={emptyAction.to}>{emptyAction.label}</ButtonLink>
+          )}
         </EmptyState>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         {list.map((r) => {
           const kept = s.saved.includes(r.id);
           const liked = s.marked.includes(r.id);
+          const mine = Boolean(user && r.userId === user.id);
           const kind = resourceKind(r.type, r.filePath);
           const isMedia = kind === "image" || kind === "video" || kind === "audio";
           const Icon = kind === "image" ? FileImage : kind === "video" ? Video : kind === "audio" ? AudioLines : kind === "slides" ? Presentation : FileText;
           return (
-            <article key={r.id} className="rise lift overflow-hidden rounded-2xl bg-white">
+            <article key={r.id} className="rise lift overflow-hidden rounded-3xl bg-white">
               <div className="flex h-24 items-end justify-between bg-linear-to-br from-brand to-sun p-4">
                 <Icon size={36} aria-hidden />
-                <span className="rounded-full bg-white px-3 py-1 text-xs">{r.type}</span>
+                <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-medium shadow-sm">{r.type}</span>
               </div>
               <div className="p-4">
                 <h2 className="text-lg">{r.title}</h2>
@@ -147,10 +202,16 @@ export function Explore({ library = false }: { library?: boolean }) {
                   {r.subject}, shared by {r.by}
                 </p>
                 {open === r.id && (
-                  <div className="rise mt-3 rounded-xl bg-wash p-3 text-sm">
+                  <div className="rise mt-3 rounded-2xl bg-wash p-3 text-sm">
                     <p>{r.notes || "No description."}</p>
                     {r.url && (
-                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="mt-2 block text-deep underline">
+                      <a
+                        href={r.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-deep shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0"
+                      >
+                        <ExternalLink size={15} aria-hidden />
                         Open link
                       </a>
                     )}
@@ -161,8 +222,9 @@ export function Explore({ library = false }: { library?: boolean }) {
                       <button
                         type="button"
                         onClick={() => void openStoredFile(r.filePath!)}
-                        className="mt-2 block text-deep underline"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-medium text-deep shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-coral hover:shadow-md active:translate-y-0"
                       >
+                        <Download size={15} aria-hidden />
                         Open / download file
                       </button>
                     )}
@@ -170,29 +232,34 @@ export function Explore({ library = false }: { library?: boolean }) {
                 )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
-                    className="rounded-full bg-brand px-4 py-1.5 text-sm font-medium"
+                    type="button"
+                    className={actionButton}
                     aria-expanded={open === r.id}
-                    onClick={() => setOpen(open === r.id ? "" : r.id)}
+                    onClick={() => {
+                      setFileError("");
+                      setOpen(open === r.id ? "" : r.id);
+                    }}
                   >
                     {open === r.id ? "Close" : "View"}
                   </button>
-                  <button className={chip} aria-pressed={liked} onClick={() => void s.toggleHelpful(r.id)}>
-                    <ThumbsUp size={14} className={liked ? "fill-brand" : ""} />
+                  <button type="button" className={chip(liked)} aria-pressed={liked} onClick={() => void s.toggleHelpful(r.id)}>
+                    <ThumbsUp size={14} className={liked ? "fill-ink" : ""} aria-hidden />
                     {r.helpful + (liked ? 1 : 0)}
                     <span className="sr-only">helpful</span>
                   </button>
-                  <button className={chip} aria-pressed={kept} onClick={() => void s.toggleSave(r.id)}>
-                    <Bookmark size={14} className={kept ? "fill-brand" : ""} />
+                  <button type="button" className={chip(kept)} aria-pressed={kept} onClick={() => void s.toggleSave(r.id)}>
+                    <Bookmark size={14} className={kept ? "fill-ink" : ""} aria-hidden />
                     {kept ? "Saved" : "Save"}
                   </button>
-                  {library && tab === "uploads" && (
+                  {mine && (
                     <button
-                      className={chip}
-                      onClick={() => {
-                        if (window.confirm("Delete this resource?")) void s.remove(r.id);
-                      }}
+                      type="button"
+                      disabled={deleting === r.id}
+                      className={`${chipBase} bg-red-50 text-red-700 hover:bg-red-100`}
+                      onClick={() => void deleteResource(r.id)}
                     >
-                      Delete
+                      <Trash2 size={14} aria-hidden />
+                      {deleting === r.id ? "Deleting…" : "Delete"}
                     </button>
                   )}
                 </div>
