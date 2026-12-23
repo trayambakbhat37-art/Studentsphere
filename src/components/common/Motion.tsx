@@ -81,7 +81,7 @@ export function ProfileMenu() {
           open ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none invisible -translate-y-2 scale-95 opacity-0"
         }`}
       >
-        {[["/profile", "My profile"], ["/saved", "Saved posts"], ["/", "Front page"]].map(([to, t]) => (
+        {[["/profile", "My profile"], ["/saved", "Saved"], ["/", "Front page"]].map(([to, t]) => (
           <Link key={to} to={to} role="menuitem" onClick={() => setOpen(false)} className="block rounded-full px-3.5 py-2 font-medium transition-colors duration-300 hover:bg-wash">
             {t}
           </Link>

@@ -14,6 +14,7 @@ export function CreatePostModal({ onClose, onCreate }: { onClose: () => void; on
   useEffect(() => {
     if (!subject && subjects.length) setSubject(subjects[0]);
   }, [subject, subjects]);
+  const selectedSubject = subject || subjects[0] || "";
   const field = "w-full rounded-full border border-rule bg-white px-4 py-2.5 shadow-sm";
   return (
     <dialog
@@ -30,13 +31,13 @@ export function CreatePostModal({ onClose, onCreate }: { onClose: () => void; on
           const t = String(f.get("title") ?? "").trim();
           const b = String(f.get("body") ?? "").trim();
           if (!t || !b || busy) return;
-          if (!subject) {
+          if (!selectedSubject) {
             setError("Choose a subject first.");
             return;
           }
           setBusy(true);
           setError("");
-          if (await onCreate(t, b, subject)) return onClose();
+          if (await onCreate(t, b, selectedSubject)) return onClose();
           setBusy(false);
           setError("Your post wasn’t published. Please try again.");
         }}
@@ -55,7 +56,7 @@ export function CreatePostModal({ onClose, onCreate }: { onClose: () => void; on
           name="subject"
           aria-label="Subject"
           className={field}
-          value={subject}
+          value={selectedSubject}
           onChange={(e) => setSubject(e.target.value)}
           disabled={!subjects.length}
         >

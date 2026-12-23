@@ -12,6 +12,7 @@ import { Upload } from "../pages/Upload";
 import { Communities } from "../pages/Communities";
 import { ProfileForm } from "../pages/ProfileForm";
 import { Dashboard } from "../pages/Dashboard";
+import { Saved } from "../pages/Saved";
 
 export const router = createBrowserRouter([
   {
@@ -39,7 +40,7 @@ export const router = createBrowserRouter([
             element: <AppLayout />,
             children: [
               { path: "/home", element: <Dashboard /> },
-              { path: "/saved", element: <Dashboard key="saved" savedOnly /> },
+              { path: "/saved", element: <Saved /> },
               { path: "/explore", element: <Explore key="explore" /> },
               { path: "/upload", element: <Upload /> },
               { path: "/notifications", element: <Notifications /> },

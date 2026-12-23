@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { supabase } from "../lib/supabase";
 import type { Post, Vote } from "../types";
@@ -8,8 +8,11 @@ export function usePosts() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [votes, setVotes] = useState<Record<string, Vote>>({});
   const [saved, setSaved] = useState<string[]>([]);
+  const [saving, setSaving] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const savedRef = useRef<string[]>([]);
+  const pendingSaves = useRef(new Set<string>());
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
@@ -73,8 +76,11 @@ export function usePosts() {
     if (user) {
       const { data: saveRows, error: saveError } = await supabase.from("post_saves").select("post_id").eq("user_id", user.id);
       if (saveError) setError(saveError.message);
-      setSaved((saveRows ?? []).map((row) => row.post_id));
+      const savedIds = (saveRows ?? []).map((row) => row.post_id);
+      savedRef.current = savedIds;
+      setSaved(savedIds);
     } else {
+      savedRef.current = [];
       setSaved([]);
     }
 
@@ -105,12 +111,43 @@ export function usePosts() {
 
   const toggleSave = async (postId: string) => {
     if (!user) return false;
-    const exists = saved.includes(postId);
-    const { error: saveError } = exists
-      ? await supabase.from("post_saves").delete().eq("user_id", user.id).eq("post_id", postId)
-      : await supabase.from("post_saves").insert({ user_id: user.id, post_id: postId });
+    if (pendingSaves.current.has(postId)) return true;
+    const exists = savedRef.current.includes(postId);
+    pendingSaves.current.add(postId);
+    setSaving((s) => [...s, postId]);
+    let saveError: unknown = null;
+
+    if (exists) {
+      const { data: deleted, error } = await supabase
+        .from("post_saves")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("post_id", postId)
+        .select("post_id");
+      saveError = error;
+      // RLS can turn a blocked delete into zero rows with no error; check before pretending it worked.
+      if (!error && !deleted?.length) {
+        const { data: stillSaved, error: verifyError } = await supabase
+          .from("post_saves")
+          .select("post_id")
+          .eq("user_id", user.id)
+          .eq("post_id", postId)
+          .maybeSingle();
+        if (verifyError || stillSaved) saveError = verifyError ?? new Error("Could not remove saved post.");
+      }
+    } else {
+      const { error } = await supabase
+        .from("post_saves")
+        .upsert({ user_id: user.id, post_id: postId }, { onConflict: "user_id,post_id", ignoreDuplicates: true });
+      saveError = error;
+    }
+
+    pendingSaves.current.delete(postId);
+    setSaving((s) => s.filter((id) => id !== postId));
     if (saveError) return false;
-    setSaved((s) => (exists ? s.filter((x) => x !== postId) : [...s, postId]));
+    const next = exists ? savedRef.current.filter((id) => id !== postId) : [...savedRef.current, postId];
+    savedRef.current = next;
+    setSaved(next);
     return true;
   };
 
@@ -206,7 +243,8 @@ export function usePosts() {
       .select("id");
     if (delErr || !deleted?.length) return false;
     setPosts((p) => p.filter((x) => x.id !== postId));
-    setSaved((s) => s.filter((x) => x !== postId));
+    savedRef.current = savedRef.current.filter((x) => x !== postId);
+    setSaved(savedRef.current);
     setVotes((v) => {
       const next = { ...v };
       delete next[postId];
@@ -219,6 +257,7 @@ export function usePosts() {
     posts,
     votes,
     saved,
+    saving,
     loading,
     error,
     vote,

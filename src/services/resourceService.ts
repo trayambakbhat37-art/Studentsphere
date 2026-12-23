@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { supabase } from "../lib/supabase";
 
@@ -140,8 +140,14 @@ export function useResources() {
   const [all, setAll] = useState<Resource[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [marked, setMarked] = useState<string[]>([]);
+  const [saving, setSaving] = useState<string[]>([]);
+  const [marking, setMarking] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const savedRef = useRef<string[]>([]);
+  const markedRef = useRef<string[]>([]);
+  const pendingSaves = useRef(new Set<string>());
+  const pendingMarks = useRef(new Set<string>());
 
   const fetchResources = useCallback(async () => {
     setLoading(true);
@@ -189,9 +195,11 @@ export function useResources() {
     });
 
     setAll(mapped);
-    setMarked(
-      (data ?? []).filter((row: any) => (row.resource_helpful ?? []).some((m: any) => m.user_id === user?.id)).map((row: any) => row.id),
-    );
+    const markedIds = (data ?? [])
+      .filter((row: any) => (row.resource_helpful ?? []).some((m: any) => m.user_id === user?.id))
+      .map((row: any) => row.id as string);
+    markedRef.current = markedIds;
+    setMarked(markedIds);
 
     if (user) {
       const { data: bmData, error: bmErr } = await supabase
@@ -199,8 +207,11 @@ export function useResources() {
         .select("resource_id")
         .eq("user_id", user.id);
       if (bmErr) setError(bmErr.message);
-      setSaved((bmData ?? []).map((b) => b.resource_id));
+      const savedIds = (bmData ?? []).map((b) => b.resource_id as string);
+      savedRef.current = savedIds;
+      setSaved(savedIds);
     } else {
+      savedRef.current = [];
       setSaved([]);
     }
 
@@ -214,25 +225,72 @@ export function useResources() {
   const toggle = async (table: "bookmarks" | "resource_helpful", on: boolean, resourceId: string) => {
     if (!user) return false;
     setError("");
-    const { error: toggleError } = on
-      ? await supabase.from(table).delete().eq("user_id", user.id).eq("resource_id", resourceId)
-      : await supabase.from(table).insert({ user_id: user.id, resource_id: resourceId });
-    if (toggleError) setError("That didn’t save. Please try again.");
-    return !toggleError;
+    if (on) {
+      const { data: deleted, error: deleteError } = await supabase
+        .from(table)
+        .delete()
+        .eq("user_id", user.id)
+        .eq("resource_id", resourceId)
+        .select("resource_id");
+      if (deleteError) {
+        setError("That didn’t save. Please try again.");
+        return false;
+      }
+      if (!deleted?.length) {
+        // RLS can turn a blocked delete into zero rows with no error; verify that it is really gone.
+        const { data: stillThere, error: verifyError } = await supabase
+          .from(table)
+          .select("resource_id")
+          .eq("user_id", user.id)
+          .eq("resource_id", resourceId)
+          .maybeSingle();
+        if (verifyError || stillThere) {
+          setError("That didn’t save. Please try again.");
+          return false;
+        }
+      }
+      return true;
+    }
+    const { error: insertError } = await supabase
+      .from(table)
+      .upsert({ user_id: user.id, resource_id: resourceId }, { onConflict: "user_id,resource_id", ignoreDuplicates: true });
+    if (insertError) {
+      setError("That didn’t save. Please try again.");
+      return false;
+    }
+    return true;
   };
 
   const toggleSave = async (resourceId: string) => {
-    const on = saved.includes(resourceId);
-    if (await toggle("bookmarks", on, resourceId)) {
-      setSaved((l) => (on ? l.filter((x) => x !== resourceId) : [...l, resourceId]));
-    }
+    if (!user) return false;
+    if (pendingSaves.current.has(resourceId)) return true;
+    pendingSaves.current.add(resourceId);
+    setSaving((l) => [...l, resourceId]);
+    const on = savedRef.current.includes(resourceId);
+    const ok = await toggle("bookmarks", on, resourceId);
+    pendingSaves.current.delete(resourceId);
+    setSaving((l) => l.filter((id) => id !== resourceId));
+    if (!ok) return false;
+    const next = on ? savedRef.current.filter((x) => x !== resourceId) : [...savedRef.current, resourceId];
+    savedRef.current = next;
+    setSaved(next);
+    return true;
   };
 
   const toggleHelpful = async (resourceId: string) => {
-    const on = marked.includes(resourceId);
-    if (await toggle("resource_helpful", on, resourceId)) {
-      setMarked((l) => (on ? l.filter((x) => x !== resourceId) : [...l, resourceId]));
-    }
+    if (!user) return false;
+    if (pendingMarks.current.has(resourceId)) return true;
+    pendingMarks.current.add(resourceId);
+    setMarking((l) => [...l, resourceId]);
+    const on = markedRef.current.includes(resourceId);
+    const ok = await toggle("resource_helpful", on, resourceId);
+    pendingMarks.current.delete(resourceId);
+    setMarking((l) => l.filter((id) => id !== resourceId));
+    if (!ok) return false;
+    const next = on ? markedRef.current.filter((x) => x !== resourceId) : [...markedRef.current, resourceId];
+    markedRef.current = next;
+    setMarked(next);
+    return true;
   };
 
   const uploadAndAdd = async (params: {
@@ -314,8 +372,10 @@ export function useResources() {
       if (fileErr) console.warn("Could not remove resource file from storage:", fileErr.message);
     }
     setAll((l) => l.filter((x) => x.id !== resourceId));
-    setSaved((l) => l.filter((x) => x !== resourceId));
-    setMarked((l) => l.filter((x) => x !== resourceId));
+    savedRef.current = savedRef.current.filter((x) => x !== resourceId);
+    setSaved(savedRef.current);
+    markedRef.current = markedRef.current.filter((x) => x !== resourceId);
+    setMarked(markedRef.current);
     return true;
   };
 
@@ -326,6 +386,8 @@ export function useResources() {
     added,
     saved,
     marked,
+    saving,
+    marking,
     loading,
     error,
     toggleSave,

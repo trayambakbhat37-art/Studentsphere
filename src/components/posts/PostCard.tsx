@@ -113,9 +113,15 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
           {post.comments.length}
           <span className="sr-only">comments</span>
         </button>
-        <button className={btn} aria-pressed={saved} onClick={() => void run(store.toggleSave(post.id))}>
+        <button
+          className={`${btn} disabled:cursor-wait disabled:opacity-60`}
+          aria-pressed={saved}
+          aria-busy={store.saving.includes(post.id)}
+          disabled={store.saving.includes(post.id)}
+          onClick={() => void run(store.toggleSave(post.id))}
+        >
           <Bookmark size={16} className={saved ? "fill-brand text-deep" : ""} />
-          {saved ? "Saved" : "Save"}
+          {store.saving.includes(post.id) ? "Saving…" : saved ? "Saved" : "Save"}
         </button>
         <button className={btn} onClick={share}>
           <Share2 size={16} />
