@@ -7,7 +7,7 @@ export function PublicLayout() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5">
       <header className="flex items-center justify-between gap-3 border-b-2 border-ink py-4">
-        <Logo />
+        <Logo className="h-6 min-[360px]:h-7 sm:h-9" />
         <nav className="flex items-center gap-1 text-sm sm:gap-2">
           <span className="hidden items-center gap-1 md:flex">
             <Link to="/" className="rounded-full px-3 py-1.5 font-medium transition-colors duration-300 hover:bg-wash">Home</Link>

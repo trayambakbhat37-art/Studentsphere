@@ -46,7 +46,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[5rem_1fr] lg:grid-cols-[14rem_1fr]">
       <header className="flex justify-between border-b border-rule bg-white p-4 md:hidden">
-        <Logo />
+        <Logo className="h-7 sm:h-8" />
         <span className="flex items-center gap-1">
           {([
             ["/communities", "Groups", Users],
@@ -76,7 +76,11 @@ export function AppLayout() {
           className="absolute rounded-full bg-white shadow-sm transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)]"
           style={pill}
         />
-        <span className="relative mb-4 hidden px-5 lg:block"><Logo /></span>
+        <span className="relative mb-5 hidden px-4 lg:flex">
+          <span className="inline-flex w-full items-center justify-center rounded-2xl bg-white px-3 py-2 shadow-sm">
+            <Logo className="h-8" />
+          </span>
+        </span>
         {links.map(([to, label, Icon, mobile]) => (
           <NavLink
             key={to}
