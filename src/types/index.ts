@@ -17,6 +17,8 @@ export interface Comment {
   userId: string;
   author: string;
   content: string;
+  attachmentPath?: string;
+  attachmentName?: string;
 }
 
 export type Vote = -1 | 0 | 1;

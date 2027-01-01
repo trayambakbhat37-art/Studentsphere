@@ -1,8 +1,31 @@
-import { ArrowBigDown, ArrowBigUp, Bookmark, FileText, Flag, MessageSquare, Pencil, Share2, Trash2 } from "lucide-react";
+import {
+  ArrowBigDown,
+  ArrowBigUp,
+  Bookmark,
+  FileImage,
+  FileText,
+  Flag,
+  MessageSquare,
+  Paperclip,
+  Pencil,
+  Share2,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
-import type { PostStore } from "../../services/postService";
+import {
+  COMMENT_ATTACHMENT_ACCEPT,
+  COMMENT_ATTACHMENT_MAX_MB,
+  validateCommentAttachment,
+  type PostStore,
+} from "../../services/postService";
 import type { Post } from "../../types";
+import { CommentAttachment } from "./CommentAttachment";
+
+function formatFileSize(bytes: number) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function PostCard({ post, store }: { post: Post; store: PostStore }) {
   const { user } = useAuth();
@@ -11,6 +34,7 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
   const [editTitle, setEditTitle] = useState(post.title);
   const [editBody, setEditBody] = useState(post.body);
   const [text, setText] = useState("");
+  const [replyFile, setReplyFile] = useState<File>();
   const [note, setNote] = useState("");
   const [editingComment, setEditingComment] = useState("");
   const [commentDraft, setCommentDraft] = useState("");
@@ -187,7 +211,7 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const draft = commentDraft.trim();
-                  if (!draft) {
+                  if (!draft && !c.attachmentPath) {
                     setNote("Comment can’t be empty.");
                     return;
                   }
@@ -196,7 +220,6 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
               >
                 <input
                   aria-label="Edit comment"
-                  required
                   maxLength={500}
                   value={commentDraft}
                   onChange={(e) => setCommentDraft(e.target.value)}
@@ -208,58 +231,128 @@ export function PostCard({ post, store }: { post: Post; store: PostStore }) {
                 </button>
               </form>
             ) : (
-              <p key={c.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5">
-                <span>
-                  <b>{c.author}</b> {c.content}
-                </span>
-                {c.userId === user?.id && (
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      className="rounded-full px-2.5 py-1 text-xs font-medium text-deep hover:bg-wash"
-                      onClick={() => {
-                        setEditingComment(c.id);
-                        setCommentDraft(c.content);
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-full px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                      onClick={() => {
-                        if (window.confirm("Delete this comment?")) void run(store.removeComment(post.id, c.id));
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </span>
+              <div key={c.id} className="py-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="min-w-0 break-words">
+                    <b>{c.author}</b>
+                    {c.content ? <> {c.content}</> : null}
+                  </p>
+                  {c.userId === user?.id && (
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="rounded-full px-2.5 py-1 text-xs font-medium text-deep hover:bg-wash"
+                        onClick={() => {
+                          setEditingComment(c.id);
+                          setCommentDraft(c.content);
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        onClick={() => {
+                          if (window.confirm("Delete this comment?")) void run(store.removeComment(post.id, c.id));
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {c.attachmentPath && (
+                  <CommentAttachment
+                    filePath={c.attachmentPath}
+                    fileName={c.attachmentName || "Attachment"}
+                    getFileUrl={store.getAttachmentUrl}
+                  />
                 )}
-              </p>
+              </div>
             ),
           )}
           <form
-            className="mt-2 flex gap-2"
+            className="mt-2 space-y-2"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (!text.trim() || posting) return;
+              const content = text.trim();
+              if (!content && !replyFile) {
+                setNote("Add a comment or attach a photo or PDF.");
+                return;
+              }
+              if (posting) return;
               setPosting(true);
-              if (await run(store.comment(post.id, text.trim()))) setText("");
+              const ok = await run(store.comment(post.id, content, replyFile));
+              if (ok) {
+                setText("");
+                setReplyFile(undefined);
+              }
               setPosting(false);
             }}
           >
-            <input
-              aria-label="Comment"
-              required
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              maxLength={500}
-              placeholder="Add a comment"
-              className="min-w-0 flex-1 rounded-full border border-rule bg-white px-4 py-2"
-            />
-            <button disabled={posting} className="rounded-full bg-brand px-4 font-medium text-ink shadow-sm hover:bg-coral disabled:opacity-60">
-              Post
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                aria-label="Comment"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={500}
+                placeholder="Add a comment"
+                className="min-w-0 flex-1 rounded-full border border-rule bg-white px-4 py-2"
+              />
+              <label
+                title="Attach photo or PDF"
+                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-rule bg-white text-deep shadow-sm transition-colors hover:border-brand hover:bg-wash focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-deep"
+              >
+                <Paperclip size={16} aria-hidden />
+                <span className="sr-only">Attach photo or PDF</span>
+                <input
+                  type="file"
+                  accept={COMMENT_ATTACHMENT_ACCEPT}
+                  disabled={posting}
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    const problem = validateCommentAttachment(file);
+                    if (problem) {
+                      setReplyFile(undefined);
+                      setNote(problem);
+                      return;
+                    }
+                    setReplyFile(file);
+                    setNote("");
+                  }}
+                />
+              </label>
+              <button
+                disabled={posting}
+                className="rounded-full bg-brand px-4 py-2 font-medium text-ink shadow-sm hover:bg-coral disabled:cursor-wait disabled:opacity-60"
+              >
+                {posting ? (replyFile ? "Uploading…" : "Posting…") : "Post"}
+              </button>
+            </div>
+            {replyFile && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-wash px-3 py-2 text-xs">
+                {replyFile.type === "application/pdf" || replyFile.name.toLowerCase().endsWith(".pdf") ? (
+                  <FileText size={15} aria-hidden />
+                ) : (
+                  <FileImage size={15} aria-hidden />
+                )}
+                <span className="min-w-0 flex-1 truncate font-medium">{replyFile.name}</span>
+                <span className="text-muted">{formatFileSize(replyFile.size)}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${replyFile.name}`}
+                  disabled={posting}
+                  onClick={() => setReplyFile(undefined)}
+                  className="grid size-7 place-items-center rounded-full hover:bg-peach disabled:opacity-60"
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </div>
+            )}
+            <p className="text-xs text-muted">Photos or PDF up to {COMMENT_ATTACHMENT_MAX_MB} MB.</p>
           </form>
         </div>
       )}
