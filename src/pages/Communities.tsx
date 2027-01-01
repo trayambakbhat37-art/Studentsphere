@@ -1,7 +1,9 @@
 import { BookOpen, Clapperboard, ExternalLink, Lock, Play, Unlock } from "lucide-react";
 import { useState } from "react";
+import CommunityTransition from "../components/CommunityTransition";
 import { getCommunityVideos, type VideoLesson } from "../data/communityVideos";
 import { communities as subjectIcons } from "../data/subjects";
+import { useTabTransition } from "../hooks/useTabTransition";
 import { useCommunities, type CommunityItem } from "../services/communityService";
 
 const subjectVisualNames: Record<string, string> = {
@@ -173,6 +175,7 @@ function CommunityVideos({ videos }: { videos: VideoLesson[] }) {
 export function Communities() {
   const { communities, loading, error, toggleJoin } = useCommunities();
   const [pending, setPending] = useState("");
+  const [showCommunityTransition, finishCommunityTransition] = useTabTransition("communityTransition");
 
   async function toggle(communityId: string, joined: boolean) {
     if (pending) return;
@@ -185,84 +188,87 @@ export function Communities() {
   }
 
   return (
-    <>
-      <h1 className="text-3xl">Communities</h1>
-      <p className="mt-1 text-muted">Join subject groups to connect with peers and unlock video lessons.</p>
-      {error && (
-        <p role="alert" className="mt-2 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
-      {loading ? (
-        <p className="mt-6 text-sm text-muted">Loading communities…</p>
-      ) : (
-        <div className="mt-6 grid items-start gap-4 sm:grid-cols-2">
-          {communities.map((community, index) => {
-            const visual = visualFor(community, index);
-            const Icon = visual?.Icon ?? BookOpen;
-            const tone = visual?.tone ?? "bg-brand";
-            const dark = tone === "bg-brand" || tone === "bg-ink";
-            const videos = getCommunityVideos(community);
-            return (
-              <article key={community.id} className="lift flex flex-col overflow-hidden rounded-3xl bg-white">
-                <div
-                  className={`relative flex h-24 items-center justify-between overflow-hidden p-4 ${
-                    dark ? "text-white" : "text-ink"
-                  } ${tone}`}
-                >
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute -top-10 -right-6 size-28 rounded-full bg-white/20"
-                  />
-                  <span
-                    className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-sm ${
-                      dark ? "bg-white/15 text-white" : "bg-white/50 text-ink"
-                    }`}
+    <div className="relative min-h-[460px]">
+      <div className={`transition-opacity duration-300 ${showCommunityTransition ? "opacity-0" : "opacity-100"}`}>
+        <h1 className="text-3xl">Communities</h1>
+        <p className="mt-1 text-muted">Join subject groups to connect with peers and unlock video lessons.</p>
+        {error && (
+          <p role="alert" className="mt-2 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        {loading ? (
+          <p className="mt-6 text-sm text-muted">Loading communities…</p>
+        ) : (
+          <div className="mt-6 grid items-start gap-4 sm:grid-cols-2">
+            {communities.map((community, index) => {
+              const visual = visualFor(community, index);
+              const Icon = visual?.Icon ?? BookOpen;
+              const tone = visual?.tone ?? "bg-brand";
+              const dark = tone === "bg-brand" || tone === "bg-ink";
+              const videos = getCommunityVideos(community);
+              return (
+                <article key={community.id} className="lift flex flex-col overflow-hidden rounded-3xl bg-white">
+                  <div
+                    className={`relative flex h-24 items-center justify-between overflow-hidden p-4 ${
+                      dark ? "text-white" : "text-ink"
+                    } ${tone}`}
                   >
-                    <Icon size={14} aria-hidden /> {community.subjectName}
-                  </span>
-                  <Icon size={52} aria-hidden className="relative opacity-90" />
-                </div>
-                <div className="flex flex-1 flex-col p-4">
-                  <h2 className="text-lg">{community.name}</h2>
-                  <p className="text-sm text-muted">{community.description}</p>
-                  <div className="mt-3 flex items-center justify-between gap-2 text-sm">
-                    <span>
-                      {community.members} {community.members === 1 ? "member" : "members"}
-                    </span>
-                    <button
-                      type="button"
-                      aria-pressed={community.joined}
-                      aria-busy={pending === community.id}
-                      disabled={pending === community.id}
-                      onClick={() => void toggle(community.id, community.joined)}
-                      className={`inline-flex min-w-20 items-center justify-center rounded-full px-4 py-1.5 text-sm font-medium shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-wait disabled:opacity-60 ${
-                        community.joined
-                          ? "bg-wash text-ink hover:bg-peach"
-                          : "bg-brand text-ink hover:bg-coral"
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute -top-10 -right-6 size-28 rounded-full bg-white/20"
+                    />
+                    <span
+                      className={`relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-sm ${
+                        dark ? "bg-white/15 text-white" : "bg-white/50 text-ink"
                       }`}
                     >
-                      {pending === community.id ? "…" : community.joined ? "Leave" : "Join"}
-                    </button>
+                      <Icon size={14} aria-hidden /> {community.subjectName}
+                    </span>
+                    <Icon size={52} aria-hidden className="relative opacity-90" />
                   </div>
-
-                  {videos.length > 0 && (
-                    <div className="mt-4 flex flex-1 flex-col justify-end">
-                      <div key={community.joined ? "unlocked" : "locked"}>
-                        {community.joined ? (
-                          <CommunityVideos videos={videos} />
-                        ) : (
-                          <LockedVideos communityName={community.name} videos={videos} />
-                        )}
-                      </div>
+                  <div className="flex flex-1 flex-col p-4">
+                    <h2 className="text-lg">{community.name}</h2>
+                    <p className="text-sm text-muted">{community.description}</p>
+                    <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                      <span>
+                        {community.members} {community.members === 1 ? "member" : "members"}
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={community.joined}
+                        aria-busy={pending === community.id}
+                        disabled={pending === community.id}
+                        onClick={() => void toggle(community.id, community.joined)}
+                        className={`inline-flex min-w-20 items-center justify-center rounded-full px-4 py-1.5 text-sm font-medium shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-wait disabled:opacity-60 ${
+                          community.joined
+                            ? "bg-wash text-ink hover:bg-peach"
+                            : "bg-brand text-ink hover:bg-coral"
+                        }`}
+                      >
+                        {pending === community.id ? "…" : community.joined ? "Leave" : "Join"}
+                      </button>
                     </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </>
+
+                    {videos.length > 0 && (
+                      <div className="mt-4 flex flex-1 flex-col justify-end">
+                        <div key={community.joined ? "unlocked" : "locked"}>
+                          {community.joined ? (
+                            <CommunityVideos videos={videos} />
+                          ) : (
+                            <LockedVideos communityName={community.name} videos={videos} />
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {showCommunityTransition && <CommunityTransition onDone={finishCommunityTransition} />}
+    </div>
   );
 }

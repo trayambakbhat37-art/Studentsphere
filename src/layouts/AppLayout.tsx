@@ -1,9 +1,12 @@
 import { Bell, Bookmark, Compass, House, Library, Search, Upload, User, Users } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { BackButton } from "../components/common/BackButton";
 import { ProfileMenu } from "../components/common/Motion";
 import { Logo } from "../components/ui";
+import { useAuth } from "../hooks/useAuth";
+import { prefetchSubjects } from "../hooks/useSubjects";
+import { prefetchResources } from "../services/resourceService";
 
 const links = [
   ["/home", "Home", House, true], ["/explore", "Explore", Compass, true], ["/communities", "Groups", Users, false],
@@ -13,11 +16,16 @@ const links = [
 
 export function AppLayout() {
   const nav = useRef<HTMLElement>(null);
+  const { user } = useAuth();
   const { pathname } = useLocation();
   const go = useNavigate();
   const [pill, setPill] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [search, setSearch] = useState(false);
-  const [still, setStill] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches && !document.documentElement.dataset.motion);
+
+  useEffect(() => {
+    prefetchSubjects();
+    if (user) prefetchResources(user.id);
+  }, [user]);
 
   useLayoutEffect(() => {
     let live = true;
@@ -56,6 +64,13 @@ export function AppLayout() {
             <NavLink
               key={to}
               to={to}
+              state={
+                to === "/library"
+                  ? { libraryTransition: true }
+                  : to === "/communities"
+                    ? { communityTransition: true }
+                    : undefined
+              }
               aria-label={label}
               className={({ isActive }) =>
                 `rounded-full p-2 transition-all duration-300 hover:bg-wash ${isActive ? "bg-wash text-deep" : ""}`
@@ -85,6 +100,15 @@ export function AppLayout() {
           <NavLink
             key={to}
             to={to}
+            state={
+              to === "/explore"
+                ? { exploreTransition: true }
+                : to === "/library"
+                  ? { libraryTransition: true }
+                  : to === "/communities"
+                    ? { communityTransition: true }
+                    : undefined
+            }
             className={({ isActive }) =>
               `relative mx-1 my-0.5 ${mobile ? "flex" : "hidden md:flex"} flex-col items-center gap-1 rounded-full p-2 text-xs transition-all duration-300 lg:flex-row lg:gap-3 lg:px-5 lg:py-2.5 lg:text-sm ${
                 isActive ? "font-semibold text-deep" : "text-ink hover:bg-white/25"
@@ -130,18 +154,6 @@ export function AppLayout() {
               <Search size={18} />
             </button>
           </form>
-          {still && (
-            <button
-              type="button"
-              className="rounded-full border border-rule bg-white px-3 py-2 text-xs font-medium shadow-sm hover:bg-wash"
-              onClick={() => {
-                document.documentElement.dataset.motion = "on";
-                setStill(false);
-              }}
-            >
-              Animate
-            </button>
-          )}
           <ProfileMenu />
         </div>
         <div key={pathname} className="rise"><Outlet /></div>

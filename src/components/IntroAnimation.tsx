@@ -16,10 +16,7 @@ const css = `
 `;
 
 export default function IntroAnimation() {
-  const [show, setShow] = useState(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-    return !sessionStorage.getItem("intro-seen");
-  });
+  const [show, setShow] = useState(() => !sessionStorage.getItem("intro-seen"));
 
   useEffect(() => {
     if (!show) return;

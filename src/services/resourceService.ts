@@ -135,91 +135,165 @@ export function resourceKind(type: string, filePath?: string): ResourceKind {
   return "other";
 }
 
+const RESOURCE_FRESH_MS = 30_000;
+
+interface ResourceSnapshot {
+  all: Resource[];
+  saved: string[];
+  marked: string[];
+}
+
+type ResourceLoad = { snapshot: ResourceSnapshot } | { error: string };
+
+let resourceCache: (ResourceSnapshot & { key: string; at: number }) | null = null;
+let resourceInFlight: { key: string; promise: Promise<ResourceLoad> } | null = null;
+let resourceRevision = 0;
+
+const resourceKey = (userId?: string) => userId ?? "guest";
+
+// One query fetches the resources, their helpful marks and the signed-in user's bookmarks.
+async function loadResourceSnapshot(userId?: string): Promise<ResourceLoad> {
+  const { data, error: resErr } = await supabase
+    .from("resources")
+    .select(`
+      id,
+      user_id,
+      title,
+      description,
+      resource_type,
+      file_path,
+      external_url,
+      created_at,
+      profiles:user_id (username, full_name),
+      subjects:subject_id (name),
+      resource_helpful (user_id),
+      bookmarks (resource_id)
+    `)
+    .order("created_at", { ascending: false });
+
+  if (resErr) return { error: resErr.message };
+
+  const rows = (data ?? []) as any[];
+  const mapped: Resource[] = rows.map((row: any) => {
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+    const subject = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      title: row.title,
+      subject: subject?.name || "General",
+      type: row.resource_type,
+      by: profile?.username || profile?.full_name || "student",
+      notes: row.description || "",
+      url: row.external_url || undefined,
+      filePath: row.file_path || undefined,
+      // Others' marks only; the signed-in user's own is added on screen.
+      helpful: (row.resource_helpful ?? []).filter((m: any) => m.user_id !== userId).length,
+      createdAt: row.created_at,
+    };
+  });
+  const marked = rows
+    .filter((row: any) => (row.resource_helpful ?? []).some((m: any) => m.user_id === userId))
+    .map((row: any) => row.id as string);
+  const saved = Array.from(
+    new Set(
+      rows.flatMap((row: any) =>
+        ((row.bookmarks ?? []) as { resource_id: string }[]).map((bookmark) => bookmark.resource_id),
+      ),
+    ),
+  );
+  return { snapshot: { all: mapped, saved, marked } };
+}
+
+function loadResources(userId?: string, force = false): Promise<ResourceLoad> {
+  const key = resourceKey(userId);
+  const cached = resourceCache?.key === key ? resourceCache : null;
+  if (!force && cached && Date.now() - cached.at < RESOURCE_FRESH_MS) {
+    return Promise.resolve({ snapshot: cached });
+  }
+  if (!force && resourceInFlight?.key === key) return resourceInFlight.promise;
+  const revision = ++resourceRevision;
+  let request: Promise<ResourceLoad>;
+  request = loadResourceSnapshot(userId)
+    .then((result) => {
+      if ("snapshot" in result && revision === resourceRevision) {
+        resourceCache = { key, at: Date.now(), ...result.snapshot };
+      }
+      return result;
+    })
+    .finally(() => {
+      if (resourceInFlight?.promise === request) resourceInFlight = null;
+    });
+  resourceInFlight = { key, promise: request };
+  return request;
+}
+
+export function prefetchResources(userId?: string) {
+  void loadResources(userId);
+}
+
+function patchResourceCache(key: string, patch: Partial<ResourceSnapshot>) {
+  if (resourceCache?.key === key) resourceCache = { ...resourceCache, ...patch, at: Date.now() };
+}
+
 export function useResources() {
   const { user } = useAuth();
-  const [all, setAll] = useState<Resource[]>([]);
-  const [saved, setSaved] = useState<string[]>([]);
-  const [marked, setMarked] = useState<string[]>([]);
+  const userId = user?.id;
+  const initial = resourceCache?.key === resourceKey(userId) ? resourceCache : null;
+  const [all, setAll] = useState<Resource[]>(() => initial?.all ?? []);
+  const [saved, setSaved] = useState<string[]>(() => initial?.saved ?? []);
+  const [marked, setMarked] = useState<string[]>(() => initial?.marked ?? []);
   const [saving, setSaving] = useState<string[]>([]);
   const [marking, setMarking] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initial);
   const [error, setError] = useState("");
   const savedRef = useRef<string[]>([]);
   const markedRef = useRef<string[]>([]);
   const pendingSaves = useRef(new Set<string>());
   const pendingMarks = useRef(new Set<string>());
+  const requestRef = useRef(0);
 
-  const fetchResources = useCallback(async () => {
-    setLoading(true);
+  const fetchResources = useCallback(async (force = false) => {
+    const id = ++requestRef.current;
+    const key = resourceKey(userId);
+    const cached = resourceCache?.key === key ? resourceCache : null;
+    if (cached) {
+      setAll(cached.all);
+      savedRef.current = cached.saved;
+      setSaved(cached.saved);
+      markedRef.current = cached.marked;
+      setMarked(cached.marked);
+      setLoading(false);
+    } else {
+      setAll([]);
+      savedRef.current = [];
+      setSaved([]);
+      markedRef.current = [];
+      setMarked([]);
+      setLoading(true);
+    }
     setError("");
-    const { data, error: resErr } = await supabase
-      .from("resources")
-      .select(`
-        id,
-        user_id,
-        title,
-        description,
-        resource_type,
-        file_path,
-        external_url,
-        created_at,
-        profiles:user_id (username, full_name),
-        subjects:subject_id (name),
-        resource_helpful (user_id)
-      `)
-      .order("created_at", { ascending: false });
-
-    if (resErr) {
-      setError(resErr.message);
+    const result = await loadResources(userId, force);
+    if (id !== requestRef.current) return;
+    if ("error" in result) {
+      setError(result.error);
       setLoading(false);
       return;
     }
-
-    const mapped: Resource[] = (data ?? []).map((row: any) => {
-      const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-      const subject = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
-      return {
-        id: row.id,
-        userId: row.user_id,
-        title: row.title,
-        subject: subject?.name || "General",
-        type: row.resource_type,
-        by: profile?.username || profile?.full_name || "student",
-        notes: row.description || "",
-        url: row.external_url || undefined,
-        filePath: row.file_path || undefined,
-        // Others' marks only; the signed-in user's own is added on screen.
-        helpful: (row.resource_helpful ?? []).filter((m: any) => m.user_id !== user?.id).length,
-        createdAt: row.created_at,
-      };
-    });
-
-    setAll(mapped);
-    const markedIds = (data ?? [])
-      .filter((row: any) => (row.resource_helpful ?? []).some((m: any) => m.user_id === user?.id))
-      .map((row: any) => row.id as string);
-    markedRef.current = markedIds;
-    setMarked(markedIds);
-
-    if (user) {
-      const { data: bmData, error: bmErr } = await supabase
-        .from("bookmarks")
-        .select("resource_id")
-        .eq("user_id", user.id);
-      if (bmErr) setError(bmErr.message);
-      const savedIds = (bmData ?? []).map((b) => b.resource_id as string);
-      savedRef.current = savedIds;
-      setSaved(savedIds);
-    } else {
-      savedRef.current = [];
-      setSaved([]);
-    }
-
+    const snapshot = result.snapshot;
+    setAll(snapshot.all);
+    savedRef.current = snapshot.saved;
+    setSaved(snapshot.saved);
+    markedRef.current = snapshot.marked;
+    setMarked(snapshot.marked);
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     void fetchResources();
+    return () => {
+      requestRef.current += 1;
+    };
   }, [fetchResources]);
 
   const toggle = async (table: "bookmarks" | "resource_helpful", on: boolean, resourceId: string) => {
@@ -274,6 +348,7 @@ export function useResources() {
     const next = on ? savedRef.current.filter((x) => x !== resourceId) : [...savedRef.current, resourceId];
     savedRef.current = next;
     setSaved(next);
+    patchResourceCache(resourceKey(user?.id), { saved: next });
     return true;
   };
 
@@ -290,6 +365,7 @@ export function useResources() {
     const next = on ? markedRef.current.filter((x) => x !== resourceId) : [...markedRef.current, resourceId];
     markedRef.current = next;
     setMarked(next);
+    patchResourceCache(resourceKey(user?.id), { marked: next });
     return true;
   };
 
@@ -334,7 +410,7 @@ export function useResources() {
       throw insErr;
     }
 
-    await fetchResources();
+    await fetchResources(true);
   };
 
   const getFileUrl = useCallback(async (filePath: string, expiresIn = 3600) => {
@@ -376,6 +452,14 @@ export function useResources() {
     setSaved(savedRef.current);
     markedRef.current = markedRef.current.filter((x) => x !== resourceId);
     setMarked(markedRef.current);
+    const key = resourceKey(user.id);
+    if (resourceCache?.key === key) {
+      patchResourceCache(key, {
+        all: resourceCache.all.filter((x) => x.id !== resourceId),
+        saved: savedRef.current,
+        marked: markedRef.current,
+      });
+    }
     return true;
   };
 
