@@ -43,8 +43,8 @@ export function Explore({ library = false }: { library?: boolean }) {
     : { to: "/upload", label: "Upload a resource" };
 
   return (
-    <div className="relative min-h-[460px]">
-      <div className={`space-y-5 transition-opacity duration-300 ${showTransition ? "opacity-0" : "opacity-100"}`}>
+    <div className={`relative min-h-[460px] ${showTransition ? "transition-stage-active" : ""}`}>
+      <div className={`space-y-5 transition-opacity duration-300 ${showTransition ? "pointer-events-none max-h-0 overflow-hidden opacity-0" : "opacity-100"}`}>
         <h1 className="text-3xl">{library ? "My library" : "Explore resources"}</h1>
         {library && (
           <div className="flex flex-wrap items-center gap-3">

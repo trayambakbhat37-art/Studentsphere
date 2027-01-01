@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router";
 import { GuestOnlyRoute, ProtectedRoute } from "../hooks/useAuth";
 import { AppLayout } from "../layouts/AppLayout";
 import { PublicLayout } from "../layouts/PublicLayout";
@@ -14,8 +14,18 @@ import { ProfileForm } from "../pages/ProfileForm";
 import { Dashboard } from "../pages/Dashboard";
 import { Saved } from "../pages/Saved";
 
+function RootLayout() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
+
 export const router = createBrowserRouter([
   {
+    element: <RootLayout />,
     errorElement: <RouteError />,
     children: [
       {

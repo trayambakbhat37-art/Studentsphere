@@ -39,6 +39,10 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: -
 }
 .lift { transition: transform .4s cubic-bezier(.22, 1, .36, 1), translate .4s cubic-bezier(.22, 1, .36, 1), box-shadow .4s cubic-bezier(.22, 1, .36, 1); box-shadow: 0 2px 8px rgb(249 115 22 / .12); }
 .lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgb(249 115 22 / .28); }
+.transition-stage-active { min-height: max(460px, calc(100dvh - 13rem - env(safe-area-inset-bottom, 0px))); }
+@media (min-width: 768px) {
+  .transition-stage-active { min-height: max(460px, calc(100dvh - 8rem)); }
+}
 @media (max-width: 767px) {
   input, select, textarea { font-size: 16px; }
   @layer base { button, select { min-height: 40px; } }

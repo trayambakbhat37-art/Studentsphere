@@ -73,7 +73,7 @@ export function AppLayout() {
               }
               aria-label={label}
               className={({ isActive }) =>
-                `rounded-full p-2 transition-all duration-300 hover:bg-wash ${isActive ? "bg-wash text-deep" : ""}`
+                `grid size-10 place-items-center rounded-full transition-all duration-300 hover:bg-wash ${isActive ? "bg-wash text-deep" : ""}`
               }
             >
               <Icon size={20} />
@@ -84,7 +84,7 @@ export function AppLayout() {
       <nav
         ref={nav}
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-rule bg-brand pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:flex-col md:justify-start md:border-t-0 md:border-r md:pt-4"
+        className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-rule bg-brand pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:flex-col md:justify-start md:border-t-0 md:border-r md:pt-4"
       >
         <span
           aria-hidden
@@ -135,8 +135,8 @@ export function AppLayout() {
               aria-label="Search posts"
               tabIndex={search ? 0 : -1}
               placeholder="Search…"
-              className={`rounded-full bg-transparent transition-all duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
-                search ? "w-36 px-3 py-2 sm:w-64" : "w-0 px-0"
+              className={`min-w-0 rounded-full bg-transparent transition-all duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${
+                search ? "w-24 px-2 py-2 min-[360px]:w-36 min-[360px]:px-3 sm:w-64" : "w-0 px-0"
               }`}
             />
             <button

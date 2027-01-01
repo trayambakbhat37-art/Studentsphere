@@ -188,8 +188,8 @@ export function Communities() {
   }
 
   return (
-    <div className="relative min-h-[460px]">
-      <div className={`transition-opacity duration-300 ${showCommunityTransition ? "opacity-0" : "opacity-100"}`}>
+    <div className={`relative min-h-[460px] ${showCommunityTransition ? "transition-stage-active" : ""}`}>
+      <div className={`transition-opacity duration-300 ${showCommunityTransition ? "pointer-events-none max-h-0 overflow-hidden opacity-0" : "opacity-100"}`}>
         <h1 className="text-3xl">Communities</h1>
         <p className="mt-1 text-muted">Join subject groups to connect with peers and unlock video lessons.</p>
         {error && (
