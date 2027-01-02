@@ -4,6 +4,7 @@ import { Notebook } from "../components/common/Notebook";
 import { PillTabs, Skeleton } from "../components/common/Motion";
 import { CreatePostModal } from "../components/posts/CreatePostModal";
 import { PostCard } from "../components/posts/PostCard";
+import ReviewSection from "../components/ReviewSection";
 import { EmptyState } from "../components/states";
 import { ButtonLink } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
@@ -42,6 +43,7 @@ export function Dashboard() {
           <div className="hidden sm:block"><Notebook name={firstName} label="My Notebook" /></div>
         </div>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{stats.map(([label, n, tone]) => <div key={label} className="rounded-2xl bg-white p-4 shadow-sm"><span className={`block h-1.5 w-8 rounded-full ${tone}`} /><dd className="mt-2 text-2xl font-bold">{n}</dd><dt className="text-sm text-muted">{label}</dt></div>)}</dl>
+        <ReviewSection variant="home" />
         {store.error && <p role="alert" className="text-sm text-red-600">{store.error}</p>}
         <input type="search" aria-label="Search posts" placeholder="Search posts and subjects" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full rounded-full border border-rule bg-white px-4 py-3 shadow-sm transition-all duration-300 focus:shadow-lg sm:w-2/3 sm:focus:w-full" />
         <div className="flex flex-wrap items-center gap-3">

@@ -1,6 +1,7 @@
 import { FileText, PlayCircle, Search } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { Notebook } from "../components/common/Notebook";
+import ReviewSection from "../components/ReviewSection";
 import { ButtonLink } from "../components/ui";
 import { communities } from "../data/subjects";
 
@@ -57,6 +58,7 @@ export function Landing() {
           {steps.map(([t, d, c], i) => <li key={t}><span className={`grid size-10 place-items-center rounded-full font-bold text-ink ${c}`}>{i + 1}</span><h3 className="mt-3 text-xl">{t}</h3><p className="text-ink">{d}</p></li>)}
         </ol>
       </section>
+      <ReviewSection />
     </div>
   );
 }
